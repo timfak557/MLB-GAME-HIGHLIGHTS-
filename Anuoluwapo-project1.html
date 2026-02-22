@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MLB Game Highlights Viewer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background-color: #f9f9f9;
+      color: #333;
+      text-align: center;
+    }
+
+    h1 {
+      color: #004080;
+    }
+
+    .selectors, .nav-buttons {
+      margin: 15px 0;
+    }
+
+    select, button {
+      padding: 8px 12px;
+      margin: 5px;
+      font-size: 16px;
+      border-radius: 5px;
+    }
+
+    button {
+      background-color: #007BFF;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #0056b3;
+    }
+
+    .info {
+      margin-top: 30px;
+    }
+  </style>
+</head>
+<body>
+  <h1>MLB Game Highlights Viewer</h1>
+
+  <div class="selectors">
+    <label for="yearSelect">Year:</label>
+    <select id="yearSelect">
+      <option>2021</option>
+      <option>2022</option>
+      <option>2023</option>
+      <option>2024</option>
+      <option selected>2025</option>
+    </select>
+
+    <label for="monthSelect">Month:</label>
+    <select id="monthSelect"></select>
+
+    <label for="daySelect">Day:</label>
+    <select id="daySelect"></select>
+
+    <button onclick="getMLBData()">Retrieve MLB Data for this Date</button>
+  </div>
+
+  <div class="info">
+    <h2 id="teamsDisplay">Select a date to load game data...</h2>
+
+    <div class="nav-buttons">
+      <button onclick="prevGame()">Previous Game</button>
+      <button onclick="nextGame()">Next Game</button>
+    </div>
+
+    <h3 id="highlightDisplay"></h3>
+
+    <div class="nav-buttons">
+      <button onclick="prevHighlight()">Previous Highlight</button>
+      <button onclick="nextHighlight()">Next Highlight</button>
+    </div>
+
+    <button onclick="playVideo()">Play Video</button>
+  </div>
+
+  <script>
+    let games = [];
+    let gameIndex = 0;
+    let highlights = [];
+    let highlightIndex = 0;
+
+    window.onload = () => {
+      populateSelect("monthSelect", 1, 12, "06");
+      populateSelect("daySelect", 1, 31, "19");
+
+      // Set default year to 2025
+      document.getElementById("yearSelect").value = "2025";
+    };
+
+    function populateSelect(id, start, end, defaultValue = null) {
+      const select = document.getElementById(id);
+      for (let i = start; i <= end; i++) {
+        const value = i.toString().padStart(2, '0');
+        const option = document.createElement("option");
+        option.value = value;
+        option.text = value;
+        if (value === defaultValue) {
+          option.selected = true;
+        }
+        select.appendChild(option);
+      }
+    }
+
+    function getMLBData() {
+      const year = document.getElementById("yearSelect").value;
+      const month = document.getElementById("monthSelect").value;
+      const day = document.getElementById("daySelect").value;
+      const date = `${year}-${month}-${day}`;
+
+      const url = `https://statsapi.mlb.com/api/v1/schedule/games/?sportId=1&startDate=${date}&endDate=${date}`;
+
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          games = data.dates[0]?.games || [];
+          gameIndex = 0;
+
+          if (games.length > 0) {
+            showGame();
+          } else {
+            document.getElementById("teamsDisplay").innerText = "No games found for this date.";
+            document.getElementById("highlightDisplay").innerText = "";
+          }
+        })
+        .catch(error => {
+          console.error("Error retrieving game data:", error);
+          document.getElementById("teamsDisplay").innerText = "Failed to load data.";
+        });
+    }
+
+    function showGame() {
+      const game = games[gameIndex];
+      const home = game.teams.home.team.name;
+      const away = game.teams.away.team.name;
+
+      document.getElementById("teamsDisplay").innerText = `${away} @ ${home}`;
+
+      const gamePk = game.gamePk;
+      const url = `https://statsapi.mlb.com/api/v1/game/${gamePk}/content`;
+
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          highlights = data.highlights?.highlights?.items || [];
+          highlightIndex = 0;
+
+          if (highlights.length > 0) {
+            showHighlight();
+          } else {
+            document.getElementById("highlightDisplay").innerText = "No highlights available.";
+          }
+        })
+        .catch(error => {
+          console.error("Error retrieving highlights:", error);
+          document.getElementById("highlightDisplay").innerText = "Failed to load highlights.";
+        });
+    }
+
+    function showHighlight() {
+      const headline = highlights[highlightIndex]?.headline || "No headline available.";
+      document.getElementById("highlightDisplay").innerText = headline;
+    }
+
+    function nextGame() {
+      if (games.length > 0) {
+        gameIndex = (gameIndex + 1) % games.length;
+        showGame();
+      }
+    }
+
+    function prevGame() {
+      if (games.length > 0) {
+        gameIndex = (gameIndex - 1 + games.length) % games.length;
+        showGame();
+      }
+    }
+
+    function nextHighlight() {
+      if (highlights.length > 0) {
+        highlightIndex = (highlightIndex + 1) % highlights.length;
+        showHighlight();
+      }
+    }
+
+    function prevHighlight() {
+      if (highlights.length > 0) {
+        highlightIndex = (highlightIndex - 1 + highlights.length) % highlights.length;
+        showHighlight();
+      }
+    }
+
+    function playVideo() {
+      const playbacks = highlights[highlightIndex]?.playbacks || [];
+      if (playbacks.length > 0) {
+        const mp4Url = playbacks[0].url;
+        window.open(mp4Url, '_blank').focus();
+      } else {
+        alert("No video available.");
+      }
+    }
+  </script>
+</body>
+</html>
